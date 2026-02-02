@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>The motto landscape of the world’s top universities</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Roboto", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 1rem;
+      background: #ffffff;
+      color: #1f2937;
+    }
+
+    h1 {
+      margin: 0 0 0.35rem;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    #chart-container {
+      background: #ffffff;
+      max-width: 1250px;
+      margin: 0 auto;
+    }
+
+    .subtitle {
+      margin-top: 0;
+      margin-bottom: 0.75rem;
+      font-size: 0.9rem;
+      color: #555;
+      max-width: 1100px;
+      line-height: 1.3;
+    }
+
+    svg {
+      width: 100%;
+      height: 640px;
+      overflow: visible;
+    }
+
+    .axis path,
+    .axis line {
+      stroke: #aaa;
+      shape-rendering: crispEdges;
+    }
+
+    .axis text {
+      fill: #555;
+      font-size: 10px;
+      opacity: 0.45;
+    }
+
+    .grid line {
+      stroke: #e6e6e6;
+      stroke-opacity: 0.12;
+      shape-rendering: crispEdges;
+    }
+
+    .grid path {
+      stroke-width: 0;
+    }
+
+    .midline {
+      stroke: #bdbdbd;
+      stroke-dasharray: 4 4;
+      stroke-width: 1;
+    }
+
+    .direction-cue {
+      font-size: 12px;
+      font-weight: 600;
+      fill: #444;
+      opacity: 0.3;
+    }
+
+    .quadrant-label {
+      font-size: 12px;
+      fill: #666;
+      font-weight: 500;
+    }
+
+    .legend-quadrant {
+      font-size: 12px;
+      font-weight: 700;
+      fill: #111;
+    }
+
+
+    .axis-label {
+      font-size: 12px;
+      fill: #444;
+    }
+
+    .dot {
+      cursor: pointer;
+      transition: opacity 0.12s ease, stroke-width 0.12s ease, r 0.12s ease;
+    }
+
+    .dot-base {
+      opacity: 0.55;
+      stroke: rgba(0,0,0,0.08);
+      stroke-width: 0.7px;
+    }
+
+    .dot-exemplar {
+      opacity: 0.95;
+      stroke: rgba(0,0,0,0.65);
+      stroke-width: 1.1px;
+    }
+
+    .dot:hover {
+      opacity: 1;
+      stroke-width: 2px;
+    }
+
+    .exemplar-label {
+      font-size: 10px;
+      font-weight: 600;
+      fill: #ffffff;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(0, 0, 0, 0.86);
+      color: #fff;
+      padding: 8px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      line-height: 1.25;
+      white-space: pre-line;
+      z-index: 10;
+      transform: translate(-50%, -120%);
+      max-width: 360px;
+    }
+
+    .legend-heading {
+      font-size: 12px;
+      font-weight: 400;
+      fill: #222;
+    }
+
+    .legend-item {
+      font-size: 12px;
+      fill: #444;
+    }
+
+    
+
+    .legend-title {
+      font-size: 12px;
+      font-weight: 700;
+      fill: #111;
+    }
+.cluster-label-text {
+      font-size: 11px;
+      fill: #111;
+      font-weight: 500;
+    }
+
+    .cluster-label-bg {
+      fill: rgba(255,255,255,0.82);
+      stroke: rgba(0,0,0,0.10);
+    }
+
+    .figure-caption {
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+      color: #555;
+      line-height: 1.35;
+      max-width: 1250px;
+    }
+
+    .figure-caption strong {
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div id="chart-container">
+    <h1>The motto landscape of the world’s top universities</h1>
+    <p class="subtitle">
+      A meaning-based map shows how institutional ideals group, from truth-seeking and reflection to service, work and change.
+    </p>
+
+    <svg id="scatterplot" aria-label="University mottos semantic map"></svg>
+
+    <p class="figure-caption">
+      <strong>Figure 1 |</strong> <em>Meaning-based landscape of university mottos.</em> Each point represents one of 100 universities sampled from the ARTU global ranking; mottos were analysed in English (original or translated) and converted into numerical representations that capture sentence meaning (BERT sentence embeddings). A projection method (UMAP, which compresses high-dimensional data into two dimensions) places similar mottos close together, revealing thematic clusters and broader contrasts that align with different philosophies of learning, seeing (reflection and observation) versus doing (practice and action), and being (foundations and identity) versus becoming (change and future focus).
+    </p>
+  </div>
+
+  <div id="tooltip" class="tooltip" style="display:none;"></div>
+
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script>
+    const POINTS = [{"x": 2.3, "y": -5.8, "clusterId": 0, "cluster": "Striving for Excellence", "university": "University of Toronto", "country": "Canada", "motto": "As a tree through the ages", "exemplar": true, "exemplarLabel": 1}, {"x": 2.9, "y": -0.3, "clusterId": 0, "cluster": "Striving for Excellence", "university": "University of Tokyo", "country": "Japan", "motto": "Discover Excellence.", "exemplar": false, "exemplarLabel": null}, {"x": 2.4, "y": 0.2, "clusterId": 0, "cluster": "Striving for Excellence", "university": "University of Wollongong", "country": "Australia", "motto": "Excellence Innovation Diversity.", "exemplar": false, "exemplarLabel": null}, {"x": 1.3, "y": -4.0, "clusterId": 0, "cluster": "Striving for Excellence", "university": "University of Sussex", "country": "United Kingdom", "motto": "Be still and know", "exemplar": false, "exemplarLabel": null}, {"x": -8.8, "y": -15.0, "clusterId": 1, "cluster": "Wisdom Seeks Learning", "university": "University of Sydney", "country": "Australia", "motto": "The same mind, with the same star, changed.", "exemplar": false, "exemplarLabel": null}, {"x": -9.2, "y": -14.2, "clusterId": 1, "cluster": "Wisdom Seeks Learning", "university": "University of Cambridge", "country": "United Kingdom", "motto": "Hence the light and the sacred cups", "exemplar": true, "exemplarLabel": 2}, {"x": -9.7, "y": -15.0, "clusterId": 1, "cluster": "Wisdom Seeks Learning", "university": "University of Chicago", "country": "United States", "motto": "May knowledge grow and life be enriched.", "exemplar": false, "exemplarLabel": null}, {"x": -9.6, "y": -13.6, "clusterId": 1, "cluster": "Wisdom Seeks Learning", "university": "Imperial College London", "country": "United Kingdom", "motto": "Knowledge is the glory and protection of empire.", "exemplar": false, "exemplarLabel": null}, {"x": 10.7, "y": -11.9, "clusterId": 2, "cluster": "Science, Knowledge & Character", "university": "Massachusetts Institute of Technology", "country": "United States", "motto": "mind and hands", "exemplar": true, "exemplarLabel": 3}, {"x": 9.9, "y": -9.1, "clusterId": 2, "cluster": "Science, Knowledge & Character", "university": "University of Naples Federico II", "country": "Italy", "motto": "To the Study of Sciences and the Seminary of Doctrines", "exemplar": false, "exemplarLabel": null}, {"x": 11.4, "y": -12.6, "clusterId": 2, "cluster": "Science, Knowledge & Character", "university": "Queen's University", "country": "Canada", "motto": "Wisdom and Doctrine Stability", "exemplar": false, "exemplarLabel": null}, {"x": 13.2, "y": -10.7, "clusterId": 2, "cluster": "Science, Knowledge & Character", "university": "University of the Witwatersrand", "country": "South Africa", "motto": "Knowledge and Work", "exemplar": false, "exemplarLabel": null}, {"x": 11.3, "y": -12.2, "clusterId": 2, "cluster": "Science, Knowledge & Character", "university": "University of Hong Kong", "country": "People's Republic of China", "motto": "Wisdom and Virtue", "exemplar": false, "exemplarLabel": null}, {"x": 8.3, "y": -9.2, "clusterId": 2, "cluster": "Science, Knowledge & Character", "university": "Hong Kong Polytechnic University", "country": "People's Republic of China", "motto": "To learn and to apply, for the benefit of mankind", "exemplar": false, "exemplarLabel": null}, {"x": -2.8, "y": -19.9, "clusterId": 3, "cluster": "Light & Truth (Classics)", "university": "University of Freiburg", "country": "Germany", "motto": "The truth will set you free.", "exemplar": false, "exemplarLabel": null}, {"x": -2.9, "y": -16.9, "clusterId": 3, "cluster": "Light & Truth (Classics)", "university": "Uppsala University", "country": "Sweden", "motto": "The truth of nature is grace.", "exemplar": false, "exemplarLabel": null}, {"x": -0.9, "y": -18.4, "clusterId": 3, "cluster": "Light & Truth (Classics)", "university": "Harvard University", "country": "United States", "motto": "Truth", "exemplar": true, "exemplarLabel": 4}, {"x": 0.6, "y": -16.3, "clusterId": 3, "cluster": "Light & Truth (Classics)", "university": "Yale University", "country": "United States", "motto": "Light and Truth", "exemplar": false, "exemplarLabel": null}, {"x": -3.0, "y": -20.0, "clusterId": 3, "cluster": "Light & Truth (Classics)", "university": "University of Barcelona", "country": "Spain", "motto": "Freedom will flood everything with light.", "exemplar": false, "exemplarLabel": null}, {"x": -2.7, "y": -19.8, "clusterId": 3, "cluster": "Light & Truth (Classics)", "university": "Johns Hopkins University", "country": "United States", "motto": "The truth will set you free.", "exemplar": false, "exemplarLabel": null}, {"x": -2.7, "y": -19.9, "clusterId": 3, "cluster": "Light & Truth (Classics)", "university": "California Institute of Technology", "country": "United States", "motto": "The truth shall make you free", "exemplar": false, "exemplarLabel": null}, {"x": -1.5, "y": -18.5, "clusterId": 3, "cluster": "Light & Truth (Classics)", "university": "University of Alberta", "country": "Canada", "motto": "Whatever is true", "exemplar": false, "exemplarLabel": null}, {"x": -1.7, "y": -18.3, "clusterId": 3, "cluster": "Light & Truth (Classics)", "university": "University of Miami", "country": "United States", "motto": "Great is the truth", "exemplar": false, "exemplarLabel": null}, {"x": -0.4, "y": -18.0, "clusterId": 3, "cluster": "Light & Truth (Classics)", "university": "University of Waterloo", "country": "Canada", "motto": "In harmony with truth", "exemplar": false, "exemplarLabel": null}, {"x": 10.2, "y": -6.3, "clusterId": 4, "cluster": "Study • Work • Teach", "university": "McGill University", "country": "Canada", "motto": "They grow with increased labor.", "exemplar": true, "exemplarLabel": 5}, {"x": 10.6, "y": -3.4, "clusterId": 4, "cluster": "Study • Work • Teach", "university": "University College Cork", "country": "Ireland", "motto": "Where Finbarr Taught Let Munster Learn", "exemplar": false, "exemplarLabel": null}, {"x": 7.8, "y": -2.5, "clusterId": 4, "cluster": "Study • Work • Teach", "university": "Swinburne University of Technology", "country": "Australia", "motto": "Done by Letter", "exemplar": false, "exemplarLabel": null}, {"x": 9.4, "y": -5.3, "clusterId": 4, "cluster": "Study • Work • Teach", "university": "La Trobe University", "country": "Australia", "motto": "Seek and ye shall find", "exemplar": false, "exemplarLabel": null}, {"x": 8.1, "y": -4.1, "clusterId": 4, "cluster": "Study • Work • Teach", "university": "Shanghai Jiao Tong University", "country": "People's Republic of China", "motto": "When we drink water, we should remember its source; we should love our country and honor our school.", "exemplar": false, "exemplarLabel": null}, {"x": 12.9, "y": -5.2, "clusterId": 4, "cluster": "Study • Work • Teach", "university": "Tohoku University", "country": "Japan", "motto": "Priority to research, openness, teaching and research geared towards application.", "exemplar": false, "exemplarLabel": null}, {"x": 10.4, "y": -4.3, "clusterId": 4, "cluster": "Study • Work • Teach", "university": "University of Technology Sydney", "country": "Australia", "motto": "Think. Change. Do.", "exemplar": false, "exemplarLabel": null}, {"x": 6.6, "y": -3.0, "clusterId": 4, "cluster": "Study • Work • Teach", "university": "University of Lausanne", "country": "Switzerland", "motto": "Living knowledge", "exemplar": false, "exemplarLabel": null}, {"x": 7.9, "y": -10.5, "clusterId": 5, "cluster": "Innovation & Change", "university": "Tsinghua University", "country": "People's Republic of China", "motto": "Strive for self-improvement and cultivate virtue to carry the world.", "exemplar": true, "exemplarLabel": 6}, {"x": 8.1, "y": -12.7, "clusterId": 5, "cluster": "Innovation & Change", "university": "Fudan University", "country": "People's Republic of China", "motto": "Learn extensively and be resolute in your purpose; inquire earnestly and reflect deeply.", "exemplar": false, "exemplarLabel": null}, {"x": 8.0, "y": -12.6, "clusterId": 5, "cluster": "Innovation & Change", "university": "Sun Yat-sen University", "country": "People's Republic of China", "motto": "Extensive learning, careful questioning, thoughtful consideration, clear discernment, and resolute practice.", "exemplar": false, "exemplarLabel": null}, {"x": 7.9, "y": -11.9, "clusterId": 5, "cluster": "Innovation & Change", "university": "Beihang University", "country": "People's Republic of China", "motto": "Possessing both virtue and talent, and integrating knowledge with practice", "exemplar": false, "exemplarLabel": null}, {"x": 7.3, "y": -13.1, "clusterId": 5, "cluster": "Innovation & Change", "university": "East China Normal University", "country": "People's Republic of China", "motto": "Seeking truth and innovation, setting an example for others", "exemplar": false, "exemplarLabel": null}, {"x": 7.6, "y": -12.7, "clusterId": 5, "cluster": "Innovation & Change", "university": "Wuhan University", "country": "People's Republic of China", "motto": "Strength through self-renewal, strive to persevere, aspire for the truth, toil to discover.", "exemplar": false, "exemplarLabel": null}, {"x": 5.1, "y": -9.5, "clusterId": 5, "cluster": "Innovation & Change", "university": "Kyung Hee University", "country": "South Korea", "motto": "Democratization of the academy, democratization of thought, democratization of life", "exemplar": false, "exemplarLabel": null}, {"x": 2.0, "y": 4.7, "clusterId": 6, "cluster": "Knowledge for Development", "university": "Maastricht University", "country": "Netherlands", "motto": "Leading in Learning !", "exemplar": true, "exemplarLabel": 7}, {"x": -1.9, "y": 1.5, "clusterId": 6, "cluster": "Knowledge for Development", "university": "Norwegian University of Science and Technology", "country": "Norway", "motto": "Knowledge for a better world", "exemplar": false, "exemplarLabel": null}, {"x": 5.4, "y": -15.4, "clusterId": 7, "cluster": "Excellence • Integrity • Service", "university": "New York University", "country": "United States", "motto": "Persevere and excel.", "exemplar": true, "exemplarLabel": 8}, {"x": 9.3, "y": -17.9, "clusterId": 7, "cluster": "Excellence • Integrity • Service", "university": "Nanjing University", "country": "People's Republic of China", "motto": "Sincerity with Aspiration, Perseverance with Integrity.", "exemplar": false, "exemplarLabel": null}, {"x": 9.8, "y": -21.9, "clusterId": 8, "cluster": "Knowledge with Integrity", "university": "University of Notre Dame", "country": "United States", "motto": "Life, Sweetness, Hope", "exemplar": false, "exemplarLabel": null}, {"x": 13.2, "y": -16.2, "clusterId": 8, "cluster": "Knowledge with Integrity", "university": "University of Auckland", "country": "New Zealand", "motto": "With talent and hard work", "exemplar": true, "exemplarLabel": 9}, {"x": 13.1, "y": -16.4, "clusterId": 8, "cluster": "Knowledge with Integrity", "university": "University of Queensland", "country": "Australia", "motto": "By means of knowledge and hard work", "exemplar": false, "exemplarLabel": null}, {"x": 9.6, "y": -18.9, "clusterId": 8, "cluster": "Knowledge with Integrity", "university": "University of Macau", "country": "People's Republic of China", "motto": "Humanity, Integrity, Propriety, Wisdom and Sincerity", "exemplar": false, "exemplarLabel": null}, {"x": -8.4, "y": -10.2, "clusterId": 9, "cluster": "Knowledge is Power", "university": "University of Otago", "country": "New Zealand", "motto": "Dare to be wise.", "exemplar": false, "exemplarLabel": null}, {"x": -7.7, "y": -12.3, "clusterId": 9, "cluster": "Knowledge is Power", "university": "Université Libre de Bruxelles", "country": "Belgium", "motto": "The Knowledge of Conquering Darkness", "exemplar": false, "exemplarLabel": null}, {"x": -7.7, "y": -12.3, "clusterId": 9, "cluster": "Knowledge is Power", "university": "Vrije Universiteit Brussel", "country": "Belgium", "motto": "The Knowledge of Conquering Darkness", "exemplar": false, "exemplarLabel": null}, {"x": -4.6, "y": -12.3, "clusterId": 9, "cluster": "Knowledge is Power", "university": "University of Tasmania", "country": "Australia", "motto": "The Field Was Open to Talents", "exemplar": false, "exemplarLabel": null}, {"x": -5.4, "y": -11.2, "clusterId": 9, "cluster": "Knowledge is Power", "university": "Macquarie University", "country": "Australia", "motto": "And gladly teche", "exemplar": false, "exemplarLabel": null}, {"x": -5.2, "y": -13.8, "clusterId": 9, "cluster": "Knowledge is Power", "university": "University of Warwick", "country": "United Kingdom", "motto": "Mind moves matter", "exemplar": false, "exemplarLabel": null}, {"x": -7.8, "y": -7.6, "clusterId": 9, "cluster": "Knowledge is Power", "university": "London School of Economics and Political Science", "country": "United Kingdom", "motto": "To know the causes of things", "exemplar": false, "exemplarLabel": null}, {"x": -7.9, "y": -7.5, "clusterId": 9, "cluster": "Knowledge is Power", "university": "Australian National University", "country": "Australia", "motto": "First of all, know the nature of things.", "exemplar": true, "exemplarLabel": 10}, {"x": -25.4, "y": 2.1, "clusterId": 11, "cluster": "Let There Be Light", "university": "Columbia University", "country": "United States", "motto": "In Your light we will see light.", "exemplar": true, "exemplarLabel": 12}, {"x": -26.8, "y": 1.6, "clusterId": 11, "cluster": "Let There Be Light", "university": "University of Washington", "country": "United States", "motto": "Let there be light.", "exemplar": false, "exemplarLabel": null}, {"x": -26.6, "y": 1.8, "clusterId": 11, "cluster": "Let There Be Light", "university": "University of California, Berkeley", "country": "United States", "motto": "Let there be light.", "exemplar": false, "exemplarLabel": null}, {"x": -26.6, "y": 1.7, "clusterId": 11, "cluster": "Let There Be Light", "university": "University of California, Santa Barbara", "country": "United States", "motto": "Let there be light.", "exemplar": false, "exemplarLabel": null}, {"x": -26.9, "y": 1.7, "clusterId": 11, "cluster": "Let There Be Light", "university": "University of California, Los Angeles", "country": "United States", "motto": "Let there be light.", "exemplar": false, "exemplarLabel": null}, {"x": 8.4, "y": 4.6, "clusterId": 12, "cluster": "Education for Service", "university": "University of Bologna", "country": "Italy", "motto": "Alma Mater of Studies. Peter everywhere, father of laws, Bologna, mother", "exemplar": false, "exemplarLabel": null}, {"x": 8.7, "y": 4.0, "clusterId": 12, "cluster": "Education for Service", "university": "University of Minnesota", "country": "United States", "motto": "A common bond for all the arts", "exemplar": false, "exemplarLabel": null}, {"x": 8.3, "y": 2.5, "clusterId": 12, "cluster": "Education for Service", "university": "Cornell University", "country": "United States", "motto": "I would found an institution where any person can find instruction in any study", "exemplar": true, "exemplarLabel": 13}, {"x": -15.6, "y": -9.3, "clusterId": 13, "cluster": "My Lord, Increase My Knowledge", "university": "University of Oxford", "country": "United Kingdom", "motto": "The Lord is my enlightenment.", "exemplar": true, "exemplarLabel": 14}, {"x": -4.9, "y": 6.0, "clusterId": 14, "cluster": "Better Starts Here", "university": "Heidelberg University", "country": "Germany", "motto": "Always open", "exemplar": true, "exemplarLabel": 15}, {"x": -8.2, "y": 4.6, "clusterId": 14, "cluster": "Better Starts Here", "university": "Lund University", "country": "Sweden", "motto": "Ready for both.", "exemplar": false, "exemplarLabel": null}, {"x": -8.1, "y": 4.7, "clusterId": 14, "cluster": "Better Starts Here", "university": "Georgetown University", "country": "United States", "motto": "Both One", "exemplar": false, "exemplarLabel": null}, {"x": -7.5, "y": 4.3, "clusterId": 14, "cluster": "Better Starts Here", "university": "Technical University of Denmark", "country": "Denmark", "motto": "It's going to be something.", "exemplar": false, "exemplarLabel": null}, {"x": -6.4, "y": 3.3, "clusterId": 14, "cluster": "Better Starts Here", "university": "Erasmus University Rotterdam", "country": "Netherlands", "motto": "Make it Happen", "exemplar": false, "exemplarLabel": null}, {"x": -6.6, "y": 6.7, "clusterId": 14, "cluster": "Better Starts Here", "university": "Monash University", "country": "Australia", "motto": "I still don't get it.", "exemplar": false, "exemplarLabel": null}, {"x": -6.5, "y": 3.5, "clusterId": 14, "cluster": "Better Starts Here", "university": "Griffith University", "country": "Australia", "motto": "Make it matter", "exemplar": false, "exemplarLabel": null}, {"x": -5.3, "y": 7.3, "clusterId": 14, "cluster": "Better Starts Here", "university": "Chalmers University of Technology", "country": "Sweden", "motto": "Move forward", "exemplar": false, "exemplarLabel": null}, {"x": -4.8, "y": 7.5, "clusterId": 14, "cluster": "Better Starts Here", "university": "Tongji University", "country": "People's Republic of China", "motto": "sail together", "exemplar": false, "exemplarLabel": null}, {"x": -5.9, "y": 4.2, "clusterId": 14, "cluster": "Better Starts Here", "university": "Deakin University", "country": "Australia", "motto": "Worldly", "exemplar": false, "exemplarLabel": null}, {"x": -5.8, "y": 7.1, "clusterId": 14, "cluster": "Better Starts Here", "university": "University of Newcastle", "country": "Australia", "motto": "I look ahead", "exemplar": false, "exemplarLabel": null}, {"x": -5.3, "y": 6.8, "clusterId": 14, "cluster": "Better Starts Here", "university": "Curtin University", "country": "Australia", "motto": "Look ever forward", "exemplar": false, "exemplarLabel": null}, {"x": -3.8, "y": 7.2, "clusterId": 14, "cluster": "Better Starts Here", "university": "University of Rochester", "country": "United States", "motto": "Better", "exemplar": false, "exemplarLabel": null}, {"x": 7.6, "y": 10.1, "clusterId": 15, "cluster": "University Identity Slogans", "university": "Queensland University of Technology", "country": "Australia", "motto": "The university for the real world", "exemplar": true, "exemplarLabel": 16}, {"x": -5.3, "y": 11.9, "clusterId": 16, "cluster": "Future Generations & Growth", "university": "University of Melbourne", "country": "Australia", "motto": "May the future grow with praise.", "exemplar": true, "exemplarLabel": 17}, {"x": -4.0, "y": 11.5, "clusterId": 16, "cluster": "Future Generations & Growth", "university": "Sapienza University of Rome", "country": "Italy", "motto": "The future is past here", "exemplar": false, "exemplarLabel": null}, {"x": -4.7, "y": 11.7, "clusterId": 16, "cluster": "Future Generations & Growth", "university": "Trinity College Dublin", "country": "Ireland", "motto": "It will last for eternal future times.", "exemplar": false, "exemplarLabel": null}, {"x": -5.8, "y": 11.3, "clusterId": 16, "cluster": "Future Generations & Growth", "university": "University of Bristol", "country": "United Kingdom", "motto": "im promoting the innate", "exemplar": false, "exemplarLabel": null}, {"x": -10.6, "y": -2.5, "clusterId": 17, "cluster": "For God, Home & Country", "university": "Princeton University", "country": "United States", "motto": "Under the Divine Power, It Thrives", "exemplar": true, "exemplarLabel": 18}, {"x": -11.3, "y": -2.9, "clusterId": 17, "cluster": "For God, Home & Country", "university": "University of Pisa", "country": "Italy", "motto": "In the highest dignity", "exemplar": false, "exemplarLabel": null}, {"x": -9.9, "y": -2.2, "clusterId": 17, "cluster": "For God, Home & Country", "university": "Brown University", "country": "United States", "motto": "In God We Hope", "exemplar": false, "exemplarLabel": null}, {"x": -10.7, "y": -2.2, "clusterId": 17, "cluster": "For God, Home & Country", "university": "Radboud University", "country": "Netherlands", "motto": "In the name of God happily", "exemplar": false, "exemplarLabel": null}, {"x": -10.9, "y": -2.2, "clusterId": 17, "cluster": "For God, Home & Country", "university": "King Saud University", "country": "Saudi Arabia", "motto": "Read in the name of your Lord who created", "exemplar": false, "exemplarLabel": null}, {"x": 6.1, "y": -20.5, "clusterId": 18, "cluster": "Truth • Faith • Freedom", "university": "University of Southern California", "country": "United States", "motto": "Let him who deserves it take the palm.", "exemplar": false, "exemplarLabel": null}, {"x": 6.7, "y": -22.9, "clusterId": 18, "cluster": "Truth • Faith • Freedom", "university": "University of Glasgow", "country": "United Kingdom", "motto": "The Way, the Truth, the Life", "exemplar": true, "exemplarLabel": 19}, {"x": 8.2, "y": -21.3, "clusterId": 18, "cluster": "Truth • Faith • Freedom", "university": "Rice University", "country": "United States", "motto": "Letters, Science, Art", "exemplar": false, "exemplarLabel": null}, {"x": 6.5, "y": -22.7, "clusterId": 18, "cluster": "Truth • Faith • Freedom", "university": "Northeastern University", "country": "United States", "motto": "Light, Truth, Virtue", "exemplar": false, "exemplarLabel": null}, {"x": 6.6, "y": -20.0, "clusterId": 18, "cluster": "Truth • Faith • Freedom", "university": "University of Gothenburg", "country": "Sweden", "motto": "Innovate what has been passed down, innovate what has been passed down.", "exemplar": false, "exemplarLabel": null}, {"x": 6.2, "y": -21.5, "clusterId": 18, "cluster": "Truth • Faith • Freedom", "university": "University of Padua", "country": "Italy", "motto": "Freedom for all, Padua, for all.", "exemplar": false, "exemplarLabel": null}, {"x": -1.7, "y": -9.9, "clusterId": 19, "cluster": "Community of Knowledge", "university": "University of York", "country": "United Kingdom", "motto": "On the threshold of wisdom", "exemplar": false, "exemplarLabel": null}, {"x": -4.0, "y": -9.3, "clusterId": 19, "cluster": "Community of Knowledge", "university": "Leiden University", "country": "Netherlands", "motto": "Freedom Guard", "exemplar": false, "exemplarLabel": null}, {"x": -2.8, "y": -6.3, "clusterId": 19, "cluster": "Community of Knowledge", "university": "Durham University", "country": "United Kingdom", "motto": "Its foundations are upon the holy mountains.", "exemplar": false, "exemplarLabel": null}, {"x": -3.8, "y": -9.4, "clusterId": 19, "cluster": "Community of Knowledge", "university": "Stockholm University", "country": "Sweden", "motto": "Freedom from the law", "exemplar": false, "exemplarLabel": null}, {"x": -4.1, "y": -9.5, "clusterId": 19, "cluster": "Community of Knowledge", "university": "Stanford University", "country": "United States", "motto": "The wind of freedom blows", "exemplar": true, "exemplarLabel": 20}, {"x": -3.9, "y": -9.0, "clusterId": 19, "cluster": "Community of Knowledge", "university": "Kyoto University", "country": "Japan", "motto": "Academic freedom", "exemplar": false, "exemplarLabel": null}, {"x": -2.0, "y": -9.9, "clusterId": 19, "cluster": "Community of Knowledge", "university": "University of Western Australia", "country": "Australia", "motto": "Seek Wisdom", "exemplar": false, "exemplarLabel": null}];
+    // Axes orientation: X left=seeing/insight, right=doing/practice; Y up=becoming, down=being
+
+    const LEGEND_GROUPS = [{"cluster": "Striving for Excellence", "items": [{"label": 1, "abbr": "Toronto"}]}, {"cluster": "Wisdom Seeks Learning", "items": [{"label": 2, "abbr": "Cambridge"}]}, {"cluster": "Science, Knowledge & Character", "items": [{"label": 3, "abbr": "MIT"}]}, {"cluster": "Light & Truth (Classics)", "items": [{"label": 4, "abbr": "Harvard"}]}, {"cluster": "Study • Work • Teach", "items": [{"label": 5, "abbr": "McGill"}]}, {"cluster": "Innovation & Change", "items": [{"label": 6, "abbr": "Tsinghua"}]}, {"cluster": "Knowledge for Development", "items": [{"label": 7, "abbr": "Maastricht"}]}, {"cluster": "Excellence • Integrity • Service", "items": [{"label": 8, "abbr": "NYU"}]}, {"cluster": "Knowledge with Integrity", "items": [{"label": 9, "abbr": "Auckland"}]}, {"cluster": "Knowledge is Power", "items": [{"label": 10, "abbr": "ANU"}]}, {"cluster": "Let There Be Light", "items": [{"label": 12, "abbr": "Columbia"}]}, {"cluster": "Education for Service", "items": [{"label": 13, "abbr": "Cornell"}]}, {"cluster": "My Lord, Increase My Knowledge", "items": [{"label": 14, "abbr": "Oxford"}]}, {"cluster": "Better Starts Here", "items": [{"label": 15, "abbr": "Heidelberg"}]}, {"cluster": "University Identity Slogans", "items": [{"label": 16, "abbr": "QUT"}]}, {"cluster": "Future Generations & Growth", "items": [{"label": 17, "abbr": "Melbourne"}]}, {"cluster": "For God, Home & Country", "items": [{"label": 18, "abbr": "Princeton"}]}, {"cluster": "Truth • Faith • Freedom", "items": [{"label": 19, "abbr": "Glasgow"}]}, {"cluster": "Community of Knowledge", "items": [{"label": 20, "abbr": "Stanford"}]}];
+    const CLUSTER_NAMES = {"0": "Aspirational Excellence", "1": "Crowned Wisdom", "2": "Mind & Hand Innovation", "3": "Truth & Liberty", "4": "Learning by Teaching", "5": "Tradition & Innovation", "6": "Nation-Building Leadership", "7": "Duty & Honor", "8": "Ethical Pillars", "9": "Knowledge is Power", "10": "For Humanity", "11": "Let There Be Light", "12": "Education for All", "13": "Divine Petition", "14": "Forward Momentum", "15": "Institutional Prestige", "16": "Future Legacy & Growth", "17": "God & Country", "18": "Classical Ideals", "19": "Academic Freedom"};
+
+    // Plotly-like palette (9 of 10)
+    const CLUSTER_COLORS = {"0": "#4E79A7", "1": "#F28E2B", "2": "#E15759", "3": "#76B7B2", "4": "#2E7D32", "5": "#FFD92F", "6": "#B07AA1", "7": "#FF9DA7", "8": "#9C755F", "9": "#3D3D3D", "10": "#1F77B4", "11": "#FF7F0E", "12": "#81C784", "13": "#6A3D9A", "14": "#9467BD", "15": "#8C564B", "16": "#E7298A", "17": "#7F7F7F", "18": "#BCBD22", "19": "#17BECF"};
+
+    const svg = d3.select("#scatterplot");
+
+    const width = 1250;
+    const height = 640;
+
+    svg.attr("viewBox", [0, 0, width, height])
+       .attr("preserveAspectRatio", "xMinYMin meet");
+
+    // Reserve RHS for legend (like IATI figure)
+    const margin = { top: 20, right: 340, bottom: 70, left: 78 };
+    const innerWidth = width - margin.left - margin.right;
+    const innerHeight = height - margin.top - margin.bottom;
+
+    const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+
+    // Tooltip
+    const tooltip = d3.select("#tooltip");
+
+    // Scales
+    const xExtent = d3.extent(POINTS, d => d.x);
+    const yExtent = d3.extent(POINTS, d => d.y);
+
+    const xPad = (xExtent[1] - xExtent[0]) * 0.06;
+    const yPad = (yExtent[1] - yExtent[0]) * 0.06;
+
+    const xScale = d3.scaleLinear()
+      .domain([xExtent[0] - xPad, xExtent[1] + xPad])
+      .range([0, innerWidth]);
+
+    const yScale = d3.scaleLinear()
+      .domain([yExtent[0] - yPad, yExtent[1] + yPad])
+      .range([innerHeight, 0]);
+
+    // Gridlines
+    g.append("g")
+      .attr("class", "grid")
+      .call(d3.axisLeft(yScale).ticks(8).tickSize(-innerWidth).tickFormat(""))
+      .selectAll("line")
+      .attr("opacity", 0.08);
+
+    g.append("g")
+      .attr("class", "grid")
+      .attr("transform", `translate(0,${innerHeight})`)
+      .call(d3.axisBottom(xScale).ticks(9).tickSize(-innerHeight).tickFormat(""))
+      .selectAll("line")
+      .attr("opacity", 0.08);
+
+    // Axes
+    g.append("g")
+      .attr("class", "axis")
+      .attr("transform", `translate(0,${innerHeight})`)
+      .call(d3.axisBottom(xScale).ticks(9));
+
+    g.append("g")
+      .attr("class", "axis")
+      .call(d3.axisLeft(yScale).ticks(8));
+
+    // Axis labels
+    g.append("text")
+      .attr("class", "axis-label")
+      .attr("x", innerWidth / 2)
+      .attr("y", innerHeight + 52)
+      .attr("text-anchor", "middle")
+      .text("UMAP X ( ←  Knowledge by insight (seeing)  |  Knowledge by practice (doing)  → )");
+
+    g.append("text")
+      .attr("class", "axis-label")
+      .attr("transform", "rotate(-90)")
+      .attr("x", -innerHeight / 2)
+      .attr("y", -54)
+      .attr("text-anchor", "middle")
+      .text("UMAP Y ( ↑  Future transformation (becoming)  |  Timeless foundations (being)  ↓ )");
+
+    // Points (base layer)
+    // Exclude a few exemplars from the legend (and render them as regular points) to keep the RHS legend compact.
+    const EXCLUDED_EXEMPLARS = new Set([]); // no exemplars excluded from the legend
+    // Pixel nudges to keep key labels visible in compressed layouts
+    const EXEMPLAR_PIXEL_OFFSETS = { 9: { dx: -6, dy: 8 } }; // Cambridge
+    const px = (d, k) => (EXEMPLAR_PIXEL_OFFSETS[d.exemplarLabel] ? (EXEMPLAR_PIXEL_OFFSETS[d.exemplarLabel][k] || 0) : 0);
+    const basePoints = POINTS.filter(d => !d.exemplar || EXCLUDED_EXEMPLARS.has(d.exemplarLabel));
+    const exemplars = POINTS.filter(d => d.exemplar && !EXCLUDED_EXEMPLARS.has(d.exemplarLabel));
+
+    g.append("g")
+      .selectAll("circle")
+      .data(basePoints)
+      .join("circle")
+        .attr("class", "dot dot-base")
+        .attr("r", 6.0)
+        .attr("cx", d => xScale(d.x) + px(d, "dx"))
+        .attr("cy", d => yScale(d.y) + px(d, "dy"))
+        .attr("fill", d => CLUSTER_COLORS[d.clusterId] || "#999")
+        .on("mousemove", (event, d) => showTooltip(event, d))
+        .on("mouseout", hideTooltip);
+
+    // Exemplars (on top)
+    const exG = g.append("g");
+
+    exG.selectAll("circle")
+      .data(exemplars)
+      .join("circle")
+        .attr("class", "dot dot-exemplar")
+        .attr("r", 16.4)
+        .attr("cx", d => xScale(d.x) + px(d, "dx"))
+        .attr("cy", d => yScale(d.y) + px(d, "dy"))
+        .attr("fill", d => CLUSTER_COLORS[d.clusterId] || "#999")
+        .on("mousemove", (event, d) => showTooltip(event, d))
+        .on("mouseout", hideTooltip);
+
+    exG.selectAll("text")
+      .data(exemplars)
+      .join("text")
+        .attr("class", "exemplar-label")
+        .attr("x", d => xScale(d.x) + px(d, "dx"))
+        .attr("y", d => yScale(d.y) + px(d, "dy"))
+        .text(d => d.exemplarLabel);
+
+    // Cluster centroids (used for quadrant grouping in the legend)
+    const clusters = d3.groups(POINTS, d => d.clusterId)
+      .map(([clusterId, pts]) => ({
+        clusterId: +clusterId,
+        x: d3.mean(pts, d => d.x),
+        y: d3.mean(pts, d => d.y)
+      }));
+
+    // Quadrant midlines (split at the origin (0,0) for a stable reference point across versions)
+    const xMidVal = 0;
+    const yMidVal = 0;
+
+    g.append("line")
+      .attr("class", "midline")
+      .attr("x1", xScale(xMidVal))
+      .attr("x2", xScale(xMidVal))
+      .attr("y1", 0)
+      .attr("y2", innerHeight);
+
+    g.append("line")
+      .attr("class", "midline")
+      .attr("x1", 0)
+      .attr("x2", innerWidth)
+      .attr("y1", yScale(yMidVal))
+      .attr("y2", yScale(yMidVal));
+
+    // Quadrant labels (philosophy-clean + narrative)
+    const quadrantLabels = [
+      { base: "Seeing + Becoming", narrative: "Visionaries",   x: 8,            y: 16,              anchor: "start" },
+      { base: "Doing + Becoming",  narrative: "Builders",     x: innerWidth-8,  y: 16,              anchor: "end"   },
+      { base: "Seeing + Being",    narrative: "Guardians",    x: 8,            y: innerHeight-34,   anchor: "start" },
+      { base: "Doing + Being",     narrative: "Craftspeople", x: innerWidth-8,  y: innerHeight-34,   anchor: "end"   },
+    ];
+
+    g.selectAll(".quadrant-label")
+      .data(quadrantLabels)
+      .join("text")
+        .attr("class", "quadrant-label")
+        .attr("x", d => d.x)
+        .attr("y", d => d.y)
+        .attr("text-anchor", d => d.anchor)
+        .each(function(d) {
+          const t = d3.select(this);
+          t.text(null);
+          t.append("tspan")
+            .attr("x", d.x)
+            .attr("dy", 0)
+            .attr("font-weight", 700)
+            .text(d.narrative);
+          t.append("tspan")
+            .attr("x", d.x)
+            .attr("dy", "1.2em")
+            .text("(" + d.base + ")");
+        });
+
+// Legend on RHS (inside SVG)
+const legendX = margin.left + innerWidth + 22;
+const legendY = margin.top + 8;
+
+const legendG = svg.append("g")
+  .attr("transform", `translate(${legendX},${legendY})`);
+
+legendG.append("text")
+  .attr("class", "legend-title")
+  .attr("x", 0)
+  .attr("y", 0)
+  .text("Quadrants");
+
+// Short forms for exemplars (fallback tries to shorten "University of X" etc.)
+const EXEMPLAR_SHORT = {
+  "University of Toronto": "Toronto",
+  "University of Cambridge": "Cambridge",
+  "Massachusetts Institute of Technology": "MIT",
+  "Harvard University": "Harvard",
+  "McGill University": "McGill",
+  "Tsinghua University": "Tsinghua",
+  "Maastricht University": "Maastricht",
+  "New York University": "NYU",
+  "University of Auckland": "Auckland",
+  "Australian National University": "ANU",
+  "Columbia University": "Columbia",
+  "Cornell University": "Cornell",
+  "University of Oxford": "Oxford",
+  "Heidelberg University": "Heidelberg",
+  "Queensland University of Technology": "QUT",
+  "University of Melbourne": "Melbourne",
+  "Princeton University": "Princeton",
+  "University of Glasgow": "Glasgow",
+  "Stanford University": "Stanford"
+};
+
+function shortUni(name) {
+  if (!name) return "";
+  if (EXEMPLAR_SHORT[name]) return EXEMPLAR_SHORT[name];
+  return name
+    .replace(/^The /, "")
+    .replace(/^University of /, "")
+    .replace(/ University$/i, "")
+    .replace(/\s+University$/i, "")
+    .trim();
+}
+
+const exemplarByCluster = new Map(exemplars.map(d => [d.clusterId, d]));
+
+const clusterRows = clusters.map(c => {
+  const ex = exemplarByCluster.get(c.clusterId);
+  const exShort = ex ? shortUni(ex.university) : "";
+  const quad = ((c.y >= yMidVal) ? "T" : "B") + ((c.x >= xMidVal) ? "R" : "L");
+  return {
+    clusterId: c.clusterId,
+    x: c.x,
+    y: c.y,
+    quad,
+    number: c.clusterId + 1,
+    name: CLUSTER_NAMES[c.clusterId] || `Cluster ${c.clusterId}`,
+    exemplar: exShort
+  };
+});
+
+const QUAD_ORDER = [
+  { key: "TL", base: "Seeing + Becoming", narrative: "Visionaries" },
+  { key: "TR", base: "Doing + Becoming",  narrative: "Builders" },
+  { key: "BL", base: "Seeing + Being",    narrative: "Guardians" },
+  { key: "BR", base: "Doing + Being",     narrative: "Craftspeople" }
+];
+
+let yCursor = 26;
+const quadGap = 10;
+const itemGap = 14;
+
+QUAD_ORDER.forEach(qd => {
+  const rows = clusterRows
+    .filter(r => r.quad === qd.key)
+    // within quadrant: higher y first, then left-to-right
+    .sort((a, b) => (b.y - a.y) || (a.x - b.x));
+
+  if (!rows.length) return;
+
+  const header = legendG.append("text")
+    .attr("class", "legend-quadrant")
+    .attr("x", 0)
+    .attr("y", yCursor);
+
+  header.append("tspan")
+    .attr("font-weight", 800)
+    .text(qd.narrative + " " );
+
+  header.append("tspan")
+    .attr("font-weight", 600)
+    .text("(" + qd.base + ")");
+
+yCursor += 14;
+
+  rows.forEach(r => {
+    const row = legendG.append("text")
+      .attr("class", "legend-item")
+      .attr("x", 0)
+      .attr("y", yCursor);
+
+    const clusterColor = CLUSTER_COLORS[r.clusterId] || "#666";
+
+    row.append("tspan")
+      .attr("fill", clusterColor)
+      .text("● " );
+
+    row.append("tspan")
+      .attr("fill", null)
+      .text(`${r.number} ${r.name} (${r.exemplar})`);
+
+    yCursor += itemGap;
+  });
+
+  yCursor += quadGap;
+});
+
+function showTooltip(event, d) {
+      const text =
+        `${d.university}\n` +
+        `${d.country}\n` +
+        `Motto: ${d.motto}\n` +
+        `Family: ${CLUSTER_NAMES[d.clusterId] || d.cluster}`;
+
+      tooltip
+        .style("display", "block")
+        .text(text);
+
+      const [pageX, pageY] = [event.pageX, event.pageY];
+      tooltip
+        .style("left", `${pageX}px`)
+        .style("top", `${pageY}px`);
+    }
+
+    function hideTooltip() {
+      tooltip.style("display", "none");
+    }
+  </script>
+</body>
+</html>
